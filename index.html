@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMI Calculator</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: #3d2c8d;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+    color: #20163f;
+  }
+
+  main {
+    width: 100%;
+    max-width: 420px;
+    background: #ffffff;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 12px 12px 0 #ffb627;
+  }
+
+  header { background: #ffb627; padding: 24px 28px; }
+  h1 { margin: 0; font-size: 32px; }
+  header p { margin: 6px 0 0; }
+
+  form { padding: 8px 28px 0; }
+  label { display: block; margin-top: 16px; font-weight: bold; }
+
+  input {
+    width: 100%;
+    margin-top: 6px;
+    padding: 12px;
+    font-size: 18px;
+    border: 2px solid #c9c2e8;
+    border-radius: 10px;
+  }
+
+  input:focus { outline: 3px solid #ffb627; border-color: #3d2c8d; }
+
+  button {
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px;
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffffff;
+    background: #3d2c8d;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  button:hover { background: #20163f; }
+  button:focus-visible { outline: 3px solid #ffb627; }
+
+  section { padding: 20px 28px 28px; text-align: center; }
+  #emi { margin: 4px 0; font-size: 36px; font-weight: bold; color: #3d2c8d; }
+  #message { margin: 0; }
+
+  /* The bar shows how much of your payment is loan and how much is interest */
+  .bar {
+    height: 18px;
+    margin: 16px 0 10px;
+    background: #ff6b6b;
+    border-radius: 9px;
+    overflow: hidden;
+  }
+
+  #loanPart {
+    height: 100%;
+    width: 0;
+    background: #3d2c8d;
+    transition: width 0.6s;
+  }
+
+  #details { line-height: 1.8; }
+  .loan { color: #3d2c8d; font-weight: bold; }
+  .interest { color: #c93636; font-weight: bold; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+
+<main>
+  <header>
+    <h1>EMI Calculator</h1>
+    <p>Find your monthly loan payment.</p>
+  </header>
+
+  <form id="form" novalidate>
+    <label>Loan amount (₹)
+      <input id="amount" type="text" inputmode="decimal" placeholder="100000">
+    </label>
+    <label>Interest per year (%)
+      <input id="rate" type="text" inputmode="decimal" placeholder="12">
+    </label>
+    <label>Time (months)
+      <input id="months" type="text" inputmode="numeric" placeholder="12">
+    </label>
+    <button type="button" id="calculate">Calculate EMI</button>
+  </form>
+
+  <section>
+    <p id="message">Fill in the three boxes to see your EMI.</p>
+
+    <div id="answer" hidden>
+      <div>Monthly EMI</div>
+      <div id="emi"></div>
+      <div class="bar"><div id="loanPart"></div></div>
+      <div id="details">
+        <div class="loan">Loan: <span id="loan"></span></div>
+        <div class="interest">Interest: <span id="interest"></span></div>
+        <div>Total you pay: <span id="total"></span></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Shows a number in Indian style, like ₹1,00,000.00
+  function money(number) {
+    return "₹" + number.toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  // Short way to find an item on the page by its id
+  function get(id) {
+    return document.getElementById(id);
+  }
+
+  // Reads a box. Commas, spaces, ₹ and % are removed first.
+  function read(id) {
+    let text = get(id).value.replace(/[,\s₹%]/g, "");
+    return text === "" ? NaN : Number(text);
+  }
+
+  function showError(text) {
+    get("answer").hidden = true;
+    get("message").textContent = text;
+    get("message").hidden = false;
+  }
+
+  function calculate() {
+    let p = read("amount");             // loan amount
+    let yearly = read("rate");          // interest per year
+    let n = read("months");             // number of months
+
+    if (!(p > 0 && p <= 1000000000000)) {
+      return showError("Enter a loan amount from 1 to 1,00,000 crore.");
+    }
+    if (!(yearly >= 0 && yearly <= 100)) {
+      return showError("Enter interest from 0 to 100. Type 0 for no interest.");
+    }
+    if (!(Number.isInteger(n) && n >= 1 && n <= 600)) {
+      return showError("Enter whole months from 1 to 600. For 2 years, type 24.");
+    }
+
+    let r = yearly / 12 / 100;          // monthly interest
+
+    let emi;
+    if (r === 0) {
+      emi = p / n;
+    } else {
+      emi = p * r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1);
+    }
+
+    let total = emi * n;
+
+    get("emi").textContent = money(emi);
+    get("loan").textContent = money(p);
+    get("interest").textContent = money(total - p);
+    get("total").textContent = money(total);
+
+    get("message").hidden = true;
+    get("answer").hidden = false;
+    get("loanPart").style.width = (p / total * 100) + "%";
+  }
+
+  get("calculate").onclick = calculate;
+
+  // Pressing Enter in a box also calculates
+  get("form").onkeydown = function (event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      calculate();
+    }
+  };
+</script>
+
+</body>
+</html>
